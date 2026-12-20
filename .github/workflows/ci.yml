@@ -1,0 +1,49 @@
+# The APK it builds is signed with the debug key (android/app/build.gradle.kts): for testing, not for a store.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LINK_TOKEN: ${{ secrets.NERVEDECK_LINK_TOKEN }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # nervedeck-link is a git dependency. Until that repository is public, cargo needs a read token
+      # (NERVEDECK_LINK_TOKEN, Contents: read); once it is, delete the secret and this step is skipped.
+      - name: Private git dependency (nervedeck-link)
+        if: env.LINK_TOKEN != ''
+        run: |
+          git config --global url."https://x-access-token:${LINK_TOKEN}@github.com/NerveDeck/nervedeck-link".insteadOf "https://github.com/NerveDeck/nervedeck-link"
+          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: cargo test
+        working-directory: rust
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter build apk --release --target-platform android-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nervedeck-remote-apk
+          path: build/app/outputs/flutter-apk/app-release.apk

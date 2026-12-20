@@ -1,0 +1,27 @@
+# nervedeck-remote
+
+The phone deck for NerveDeck, in Flutter. The computer decides and draws what is on every
+key; the phone shows it and sends touches back.
+
+- `lib/app` settings, connections, themes, discovery and Wake-on-LAN, the demo
+- `lib/ui` screens and widgets
+- `rust/` the encrypted link (`nervedeck-link-client`) over flutter_rust_bridge
+
+Build (Android):
+
+    flutter build apk --release --target-platform android-arm64 --split-per-abi
+
+After changing `rust/src/api`: `flutter_rust_bridge_codegen generate`.
+The link crate (`nervedeck-link-client`) is a git dependency on
+[nervedeck-link](https://github.com/NerveDeck/nervedeck-link). iOS is not set up yet.
+
+Release builds from this repository are signed with the debug key (`android/app/build.gradle.kts`): fine to
+side-load and test. A store build is signed with its publisher's own key, which is never in this repository.
+
+## License
+
+GNU AGPL 3.0 or later, see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md). Every build, including one from an
+app store, offers its source: Settings → About → Source code points here. Contributions go under the
+[CLA](https://github.com/NerveDeck/.github/blob/master/CLA.md). "NerveDeck" is a trademark, see
+[TRADEMARKS](https://github.com/NerveDeck/.github/blob/master/TRADEMARKS.md): a fork published in a store needs
+its own name and icon.

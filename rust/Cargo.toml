@@ -1,0 +1,24 @@
+[package]
+name = "rust_lib_nervedeck_remote"
+version = "0.1.0"
+license = "AGPL-3.0-or-later"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
+nervedeck-link-client = { git = "https://github.com/NerveDeck/nervedeck-link", rev = "e357c3f32b0937f4414556a60119d813a5930736", default-features = false }
+futures-util = { version = "0.3", features = ["sink"] }
+tokio-tungstenite = "0.29"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
