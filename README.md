@@ -4,6 +4,13 @@ The phone deck for NerveDeck, in Flutter. The computer decides and draws what is
 key; the phone shows it and sends touches back.
 
 - `lib/app` settings, connections, themes, discovery and Wake-on-LAN, the demo
+
+It finds a computer on any network it shares with it: an mDNS browse for `_nervedeck._tcp`
+(any network that carries multicast), a sweep of the Wi-Fi /24, the computer's saved addresses
+(the pairing QR and each connect give all of them: LAN, Tailscale, ZeroTier, Hamachi, …), and
+**Add by address**. A computer is known by its id, so one on two networks is one computer, and
+connecting tries every saved address at once (the first in the computer's list wins when several
+answer).
 - `lib/ui` screens and widgets
 - `rust/` the encrypted link (`nervedeck-link-client`) over flutter_rust_bridge
 

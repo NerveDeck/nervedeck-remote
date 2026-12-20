@@ -26,7 +26,25 @@ class PcInfo {
 
   static String fallbackName(String url) => 'NerveDeck on ${Uri.tryParse(url)?.host ?? url}';
 
-  /// From a pairing QR or a `/discover` answer: `{ws | http, name, id}`.
+  /// How many addresses are kept per computer (LAN, Tailscale, older ones as hints).
+  static const maxUrls = 6;
+
+  /// True for a `ws://` or `wss://` address with a host.
+  static bool isWsUrl(Object? url) {
+    if (url is! String || url.isEmpty) return false;
+    final uri = Uri.tryParse(url);
+    return uri != null && (uri.scheme == 'ws' || uri.scheme == 'wss') && uri.host.isNotEmpty;
+  }
+
+  /// The valid `ws://` addresses in a JSON list (a QR's or `host-info`'s `urls`), in order.
+  static List<String> wsUrls(Object? list) => [
+    if (list is List)
+      for (final u in list)
+        if (isWsUrl(u)) u as String,
+  ];
+
+  /// From a pairing QR or a `/discover` answer: `{ws | http, urls?, name, id}`. `urls` (newer
+  /// computers) holds every address, the LAN one first, then e.g. a Tailscale one.
   static PcInfo? from(Object? json) {
     if (json is! Map) return null;
     var ws = json['ws'];
@@ -35,23 +53,25 @@ class PcInfo {
       if (http == null || http.host.isEmpty) return null;
       ws = 'ws://${http.authority}/ws';
     }
-    final uri = Uri.tryParse(ws);
-    if (uri == null || (uri.scheme != 'ws' && uri.scheme != 'wss') || uri.host.isEmpty) return null;
+    if (!isWsUrl(ws)) return null;
     final id = json['id'];
     final name = json['name'];
     return PcInfo(
       id: id is String && id.isNotEmpty ? id : null,
       name: name is String && name.trim().isNotEmpty ? name.trim() : fallbackName(ws),
-      urls: [ws],
+      urls: {ws, ...wsUrls(json['urls'])}.take(maxUrls).toList(),
     );
   }
 
-  /// `this` updated with what [found] says now: its address first, older ones kept as hints.
+  /// `this` updated with what [found] says now: its addresses first, older ones kept as hints.
   PcInfo merged(PcInfo found) => PcInfo(
     id: found.id ?? id,
     name: found.hasFallbackName && !hasFallbackName ? name : found.name,
-    urls: {...found.urls, ...urls}.take(4).toList(),
+    urls: {...found.urls, ...urls}.take(maxUrls).toList(),
   );
+
+  /// `this` with the addresses the computer says it has (`host-info`) first, older ones kept as hints.
+  PcInfo withUrls(List<String> more) => PcInfo(id: id, name: name, urls: {...more, ...urls}.take(maxUrls).toList());
 
   Map<String, dynamic> toJson() => {'id': ?id, 'name': name, 'urls': urls};
   static PcInfo fromSaved(Map<String, dynamic> j) =>

@@ -45,6 +45,8 @@ dependencies:
   path_drawing: ^1.0.1
   mobile_scanner: ^7.5.0
   connectivity_plus: ^7.3.2
+  # mDNS / DNS-SD browse for the computer's _nervedeck._tcp advert (Android NSD).
+  bonsoir: ^7.1.5
   wakelock_plus: ^1.8.2
   screen_brightness: ^2.1.12
   url_launcher: ^6.3.3
