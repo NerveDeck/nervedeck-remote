@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 import '../src/rust/api/link.dart' as rust;
+import 'net.dart';
 import 'prefs.dart';
 
 enum Phase { connecting, resuming, pending, approved, denied, closed, suspended }
@@ -227,12 +228,27 @@ class LinkClient extends DeckClient {
     _drop();
     final session = _session = ++_sessions;
     setPhase(resuming ? Phase.resuming : Phase.connecting);
+    unawaited(_open(session));
+  }
+
+  Future<void> _open(int session) async {
+    var url = info.urls[_url % info.urls.length];
+    if (info.urls.length > 1) {
+      // Several addresses (LAN, Tailscale): start with one that answers now, so an address that
+      // only works at home doesn't cost a timeout away from it. None answering: take turns.
+      final first = await firstReachable(info.urls, id: info.id);
+      if (session != _session || _closed || _suspended) return;
+      if (first != null) {
+        url = first;
+        _url = info.urls.indexOf(first);
+      }
+    }
     final key = info.key;
     _sub = rust
         .connect(
           session: session,
           args: rust.ConnectArgs(
-            url: info.urls[_url % info.urls.length],
+            url: url,
             label: label,
             keyHex: prefs.keyHex,
             phoneId: prefs.phoneId,

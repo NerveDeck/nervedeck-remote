@@ -47,9 +47,9 @@ class Devices extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> start() async {
     _label = await deviceName();
     WidgetsBinding.instance.addObserver(this);
-    // Wi-Fi back: reconnect now instead of after the backoff.
+    // Wi-Fi, mobile data or a VPN back: reconnect now instead of after the backoff.
     _network = Connectivity().onConnectivityChanged.listen((r) {
-      if (onLocalNetwork(r)) {
+      if (online(r)) {
         for (final c in connections.values) {
           c.client.reconnectNow();
         }
@@ -136,9 +136,14 @@ class Devices extends ChangeNotifier with WidgetsBindingObserver {
         prefs.savePowerInfo(conn.info.key, payload);
       case 'host-info':
         final n = payload['name'];
-        if (n is String && n.trim().isNotEmpty && n.trim() != conn.info.name) {
-          _save(PcInfo(id: conn.info.id, name: n.trim(), urls: conn.info.urls));
+        var info = conn.info;
+        if (n is String && n.trim().isNotEmpty && n.trim() != info.name) {
+          info = PcInfo(id: info.id, name: n.trim(), urls: info.urls);
         }
+        // Every address it has (LAN, any VPN): a phone paired at home can connect away from it.
+        final urls = PcInfo.wsUrls(payload['urls']);
+        if (urls.isNotEmpty) info = info.withUrls(urls);
+        if (info.name != conn.info.name || info.urls.join(' ') != conn.info.urls.join(' ')) _save(info);
     }
   }
 
@@ -172,6 +177,7 @@ class Devices extends ChangeNotifier with WidgetsBindingObserver {
     var found = false;
     try {
       await scanNetwork(
+        known: [conn.info],
         onFound: (pc) {
           if (pc.id == conn.info.id) {
             found = true;

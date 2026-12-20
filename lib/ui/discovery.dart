@@ -47,6 +47,7 @@ class _DiscoveryState extends State<DiscoveryScreen> with WidgetsBindingObserver
   late bool _qr = widget.startWithQr;
   final _found = <PcInfo>[];
   bool _scanning = false;
+  bool _probing = false;
   bool _scanned = false;
   int _run = 0;
   DateTime _last = DateTime.now();
@@ -298,10 +299,27 @@ class _DiscoveryState extends State<DiscoveryScreen> with WidgetsBindingObserver
               Padding(
                 padding: const EdgeInsets.only(top: 20),
                 child: Text(
-                  'No computers answered. Check that this device and your computer are on the same Wi-Fi.',
+                  'No computers answered. Check that this device and your computer are on the same Wi-Fi, '
+                  'or add it by address (on a VPN such as Tailscale, use its address there).',
                   style: textStyle(t.subtext),
                 ),
               ),
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _probing ? null : _addByAddress,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (_probing) ...[KnobLoader(size: 16, color: t.accent), const SizedBox(width: 8)],
+                    Text(
+                      _probing ? 'Looking for it…' : 'Add by address',
+                      style: textStyle(_probing ? t.subtext : t.accent, size: 13),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
             if (!real)
               Padding(
                 padding: const EdgeInsets.only(top: 24),
@@ -326,6 +344,44 @@ class _DiscoveryState extends State<DiscoveryScreen> with WidgetsBindingObserver
           ],
         );
       }),
+    );
+  }
+
+  /// A computer the search can't see, such as one on a VPN (Tailscale, ZeroTier, …) while this
+  /// phone is on mobile data: by its IP or name. It pairs like a tile tapped in the list (the code to compare).
+  Future<void> _addByAddress() async {
+    final text = await showDialog<String>(context: context, builder: (_) => const _AddressDialog());
+    if (text == null || !mounted) return;
+    final address = parseAddress(text);
+    if (address == null) return _notFound(text.trim(), invalid: true);
+    setState(() => _probing = true);
+    final pc = await probeAddress(text);
+    if (!mounted) return;
+    setState(() => _probing = false);
+    if (pc == null) return _notFound(address.host);
+    final saved = devices.known.where((p) => p.key == pc.key).firstOrNull;
+    if (saved != null) devices.noteAddress(pc);
+    if (saved == null && !_found.any((f) => f.key == pc.key)) setState(() => _found.add(pc));
+    widget.onTap(saved?.merged(pc) ?? pc);
+  }
+
+  Future<void> _notFound(String address, {bool invalid = false}) {
+    final t = ThemeScope.of(context);
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: t.panel,
+        title: Text(invalid ? 'Not an address' : 'No answer from $address',
+            style: textStyle(t.text, size: 18, weight: FontWeight.w600)),
+        content: Text(
+          invalid
+              ? 'Type the computer’s IP address or name, such as 192.168.1.20, 100.101.102.103 or my-pc.'
+              : 'Check that NerveDeck is running there with the phone remote on, and that this phone is on the '
+                  'same Wi-Fi or connected to a VPN the computer is on (Tailscale, ZeroTier, Hamachi…).',
+          style: textStyle(t.subtext),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+      ),
     );
   }
 
@@ -390,6 +446,57 @@ class _DiscoveryState extends State<DiscoveryScreen> with WidgetsBindingObserver
           Text('Pair with QR code', style: textStyle(t.text, weight: FontWeight.w600)),
         ]),
       ),
+    );
+  }
+}
+
+/// Asks for a computer's address; pops the text, or null.
+class _AddressDialog extends StatefulWidget {
+  const _AddressDialog();
+
+  @override
+  State<_AddressDialog> createState() => _AddressDialogState();
+}
+
+class _AddressDialogState extends State<_AddressDialog> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ThemeScope.of(context);
+    void done() => Navigator.pop(context, _text.text);
+    return AlertDialog(
+      backgroundColor: t.panel,
+      title: Text('Add by address', style: textStyle(t.text, size: 18, weight: FontWeight.w600)),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          'The computer’s IP address or name, as NerveDeck shows them under Devices. On a VPN such as '
+          'Tailscale, ZeroTier or Hamachi, use its address or name there.',
+          style: textStyle(t.subtext),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _text,
+          autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          keyboardType: TextInputType.url,
+          textInputAction: TextInputAction.go,
+          style: textStyle(t.text),
+          decoration: const InputDecoration(hintText: '192.168.1.20, 100.101.102.103 or my-pc'),
+          onSubmitted: (_) => done(),
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: done, child: const Text('Connect')),
+      ],
     );
   }
 }
