@@ -1,0 +1,112 @@
+# Push a vX.Y.Z tag (the version in pubspec.yaml, without the +build part) to build the Android APKs
+# into a draft GitHub release, with SHA256SUMS.txt and build provenance attestations. Publishing the
+# draft stays manual.
+#
+# The APKs are signed with the release key in these repository secrets (Settings -> Secrets and
+# variables -> Actions). Without them the workflow stops: an APK signed with a throwaway debug key
+# can't be updated by the next release, so it is never published.
+#   NERVEDECK_KEYSTORE_BASE64    the .jks keystore, base64 (base64 -w0 release.jks)
+#   NERVEDECK_KEYSTORE_PASSWORD  its password
+#   NERVEDECK_KEY_ALIAS          the key's alias
+#   NERVEDECK_KEY_PASSWORD       the key's password
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing tag to (re)build into its release, e.g. v1.0.0
+        required: true
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+env:
+  TAG: ${{ inputs.version || github.ref_name }}
+  GH_TOKEN: ${{ github.token }}
+
+concurrency:
+  group: release-${{ inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Tag matches pubspec version
+        run: |
+          v=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml)
+          [ "${TAG#v}" = "$v" ] || { echo "::error::Tag $TAG does not match pubspec.yaml version $v"; exit 1; }
+      - name: Release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NERVEDECK_KEYSTORE_BASE64 }}
+          HAS_PASSWORDS: ${{ secrets.NERVEDECK_KEYSTORE_PASSWORD != '' && secrets.NERVEDECK_KEY_ALIAS != '' && secrets.NERVEDECK_KEY_PASSWORD != '' }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ "$HAS_PASSWORDS" != true ]; then
+            echo "::error::Set NERVEDECK_KEYSTORE_BASE64, NERVEDECK_KEYSTORE_PASSWORD, NERVEDECK_KEY_ALIAS and NERVEDECK_KEY_PASSWORD (see the top of this file)"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          save-if: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: cargo test
+        working-directory: rust
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      # One APK per ABI (arm64 is what nearly every phone needs; armeabi-v7a for older phones, x86_64
+      # for emulators and Chromebooks).
+      # The key's passwords reach only this step (android/app/build.gradle.kts reads them).
+      - name: Build the APKs
+        env:
+          NERVEDECK_KEYSTORE: ${{ runner.temp }}/release.jks
+          NERVEDECK_KEYSTORE_PASSWORD: ${{ secrets.NERVEDECK_KEYSTORE_PASSWORD }}
+          NERVEDECK_KEY_ALIAS: ${{ secrets.NERVEDECK_KEY_ALIAS }}
+          NERVEDECK_KEY_PASSWORD: ${{ secrets.NERVEDECK_KEY_PASSWORD }}
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm,android-x64
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+      - name: Name and checksum the APKs
+        id: files
+        run: |
+          v="${TAG#v}"
+          mkdir out
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "out/NerveDeck-Remote_${v}_$abi.apk"
+          done
+          cd out
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          echo "list=out/*.apk" >> "$GITHUB_OUTPUT"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ steps.files.outputs.list }}
+      - name: Attach to a draft release
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --verify-tag --generate-notes --title "NerveDeck Remote ${TAG#v}"
+          fi
+          gh release upload "$TAG" out/* --clobber
+          echo "Draft $TAG has the APKs. Publish it on GitHub when ready." >> "$GITHUB_STEP_SUMMARY"

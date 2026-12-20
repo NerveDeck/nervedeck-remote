@@ -29,11 +29,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // A release key from the environment (the Release workflow sets it from repository secrets);
+    // without one, release builds are signed with the debug key so `flutter run --release` works.
+    val releaseKeystore = System.getenv("NERVEDECK_KEYSTORE")?.takeIf { it.isNotEmpty() }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("NERVEDECK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NERVEDECK_KEY_ALIAS")
+                keyPassword = System.getenv("NERVEDECK_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 }

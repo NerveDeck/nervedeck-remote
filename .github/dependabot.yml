@@ -1,0 +1,31 @@
+# Weekly update pull requests, grouped so each ecosystem opens at most one PR a week for minor and
+# patch updates (major updates come one PR each). Security updates still open as soon as they're
+# published.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: pub
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      pub-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      cargo-minor:
+        update-types: [minor, patch]
+  - package-ecosystem: gradle
+    directory: /android
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 3
+    groups:
+      gradle-minor:
+        update-types: [minor, patch]

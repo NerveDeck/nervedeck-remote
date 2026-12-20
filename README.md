@@ -22,8 +22,10 @@ After changing `rust/src/api`: `flutter_rust_bridge_codegen generate`.
 The link crate (`nervedeck-link-client`) is a git dependency on
 [nervedeck-link](https://github.com/NerveDeck/nervedeck-link). iOS is not set up yet.
 
-Release builds from this repository are signed with the debug key (`android/app/build.gradle.kts`): fine to
-side-load and test. A store build is signed with its publisher's own key, which is never in this repository.
+Local release builds are signed with the debug key (`android/app/build.gradle.kts`): fine to side-load and
+test. Pushing a `vX.Y.Z` tag (the `pubspec.yaml` version) builds signed APKs into a draft GitHub release
+(`.github/workflows/release.yml`); the release key lives only in the repository's Actions secrets. A store
+build is signed with its publisher's own key, which is never in this repository.
 
 ## License
 
