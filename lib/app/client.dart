@@ -228,10 +228,10 @@ class LinkClient extends DeckClient {
     _drop();
     final session = _session = ++_sessions;
     setPhase(resuming ? Phase.resuming : Phase.connecting);
-    unawaited(_open(session));
+    unawaited(_openLink(session));
   }
 
-  Future<void> _open(int session) async {
+  Future<void> _openLink(int session) async {
     var url = info.urls[_url % info.urls.length];
     if (info.urls.length > 1) {
       // Several addresses (LAN, Tailscale): start with one that answers now, so an address that

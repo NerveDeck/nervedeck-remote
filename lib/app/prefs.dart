@@ -59,7 +59,7 @@ class PcInfo {
     return PcInfo(
       id: id is String && id.isNotEmpty ? id : null,
       name: name is String && name.trim().isNotEmpty ? name.trim() : fallbackName(ws),
-      urls: {ws as String, ...wsUrls(json['urls'])}.take(maxUrls).toList(),
+      urls: {ws, ...wsUrls(json['urls'])}.take(maxUrls).toList(),
     );
   }
 

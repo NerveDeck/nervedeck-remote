@@ -193,8 +193,7 @@ Future<void> _scanMdns({
     sub = discovery.eventStream?.listen((event) {
       switch (event) {
         case BonsoirDiscoveryServiceFoundEvent(:final service):
-          final BonsoirService? found = service;
-          if (found != null) unawaited(found.resolve(discovery.serviceResolver).catchError((_) {}));
+          unawaited(service.resolve(discovery.serviceResolver).catchError((_) {}));
         case BonsoirDiscoveryServiceResolvedEvent(:final service):
           ask(service);
         case BonsoirDiscoveryServiceUpdatedEvent(:final service):
