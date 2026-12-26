@@ -33,14 +33,14 @@ abstract class DeckClient extends ChangeNotifier {
   /// This computer cannot send a deck view (too old).
   bool unsupported = false;
 
-  /// What it pushes besides the deck, kept for when its theme is shown.
-  Json? theme;
-
   void Function(String name, Json payload)? onEvent;
-  void Function(String name, Uint8List bytes)? onThemeAsset;
+  void Function(String name, Uint8List bytes)? onPicture;
   void Function(Phase)? onPhase;
 
   (int, int)? _grid;
+
+  /// `dark` or `light`, as this phone shows its keys: the computer draws the icons to stand out on them.
+  String _appearance = 'dark';
 
   /// Reopened: the next view is taken whatever its rev; the old one stays up until then.
   bool _anyRev = false;
@@ -136,6 +136,13 @@ abstract class DeckClient extends ChangeNotifier {
     }
   }
 
+  /// The phone shows this mode now: an open deck gets its icons again in the ink for it.
+  void setAppearance(String mode) {
+    if (_appearance == mode) return;
+    _appearance = mode;
+    if (_grid != null && phase == Phase.approved) unawaited(intent('set_appearance', {'appearance': mode}));
+  }
+
   /// A new connection starts its own revs.
   void reopenDeck() {
     if (_grid != null) unawaited(_open());
@@ -146,7 +153,7 @@ abstract class DeckClient extends ChangeNotifier {
     if (grid == null) return;
     _anyRev = true;
     try {
-      await call('deck_view_open', {'cols': grid.$1, 'rows': grid.$2});
+      await call('deck_view_open', {'cols': grid.$1, 'rows': grid.$2, 'appearance': _appearance});
     } catch (e) {
       final msg = '$e';
       if (msg.contains('forbidden') || msg.contains('unknown command')) {
@@ -279,9 +286,9 @@ class LinkClient extends DeckClient {
         setPhase(Phase.approved);
         reopenDeck();
       case 'asset':
-        // Theme images are named by their SHA-256; the deck's icon ids are shorter.
+        // The phone's picture is named by its SHA-256; the deck's icon ids are shorter.
         if (e.text.length == 64) {
-          onThemeAsset?.call(e.text, e.bytes);
+          onPicture?.call(e.text, e.bytes);
         } else {
           await takeImage(e.text, e.bytes);
         }

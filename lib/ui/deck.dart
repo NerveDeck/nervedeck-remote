@@ -8,12 +8,12 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/client.dart';
-import '../app/demo.dart';
 import '../app/prefs.dart';
 import 'back.dart';
 import 'background.dart';
@@ -33,6 +33,7 @@ class DeckScreen extends StatefulWidget {
     required this.prefs,
     required this.deviceKey,
     required this.serverName,
+    required this.picture,
     required this.onLeave,
     required this.onOpenMenu,
     required this.onProfile,
@@ -41,6 +42,9 @@ class DeckScreen extends StatefulWidget {
   final DeckClient client;
   final Prefs prefs;
   final String deviceKey, serverName;
+
+  /// The computer's picture for this phone, behind the keys.
+  final File? picture;
   final VoidCallback onLeave, onOpenMenu;
   final VoidCallback onProfile;
   final ValueChanged<bool> onLock;
@@ -222,12 +226,7 @@ class _DeckScreenState extends State<DeckScreen> with TickerProviderStateMixin {
     final cols = prefs.cols, rows = prefs.rows;
     // Outside this frame: it may notify.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (client case final DemoClient d) {
-        final (ink, cardInk) = demoInk(t);
-        d.setInk(ink, cardInk);
-      }
-      client.openDeck(cols, rows);
+      if (mounted) client.openDeck(cols, rows);
     });
     final view = client.view;
     final profile = view?['profile'];
@@ -235,7 +234,7 @@ class _DeckScreenState extends State<DeckScreen> with TickerProviderStateMixin {
     return BackHandler(
       onBack: _back,
       child: Stack(fit: StackFit.expand, children: [
-        ThemeBackground(t),
+        DeckBackground(widget.picture),
         if (client.unsupported || (view != null && profile == null))
           Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [

@@ -27,9 +27,11 @@ class Conn {
 }
 
 class Devices extends ChangeNotifier with WidgetsBindingObserver {
-  Devices(this.prefs, this.themes);
+  Devices(this.prefs, this.look) {
+    look.addListener(_look);
+  }
   final Prefs prefs;
-  final ThemeStore themes;
+  final Look look;
 
   /// By device key, in connect order.
   final Map<String, Conn> connections = {};
@@ -81,8 +83,16 @@ class Devices extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    look.removeListener(_look);
     _network?.cancel();
     super.dispose();
+  }
+
+  /// Dark turned light or back: every computer draws its icons for it, not only the one on screen.
+  void _look() {
+    for (final c in connections.values) {
+      c.client.setAppearance(look.mode);
+    }
   }
 
   void connect(PcInfo info, {bool auto = false}) {
@@ -98,9 +108,10 @@ class Devices extends ChangeNotifier with WidgetsBindingObserver {
     final key = info.key;
     final DeckClient client = info.demo
         ? DemoClient()
-        : LinkClient(info, prefs, label: _label, have: () => themes.have, mayPair: !auto);
+        : LinkClient(info, prefs, label: _label, have: () => look.have, mayPair: !auto);
     final conn = connections[key] = Conn(info, client, auto);
-    client.onThemeAsset = themes.takeAsset;
+    client.setAppearance(look.mode);
+    client.onPicture = look.takePicture;
     client.onEvent = (name, payload) => _event(conn, name, payload);
     client.onPhase = (phase) => _phase(conn, phase);
     client.addListener(notifyListeners);
@@ -129,8 +140,8 @@ class Devices extends ChangeNotifier with WidgetsBindingObserver {
     if (!_current(conn)) return;
     switch (name) {
       case 'theme':
-        themes.takeSpec(payload);
-        conn.client.theme = payload;
+        // Only its picture for this phone: dark or light is the phone's own.
+        look.choosePicture(conn.info.key, payload['background']);
         notifyListeners();
       case 'power-info':
         prefs.savePowerInfo(conn.info.key, payload);

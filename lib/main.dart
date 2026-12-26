@@ -12,8 +12,8 @@ Future<void> main() async {
   await RustLib.init();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final prefs = await Prefs.load();
-  final themes = await ThemeStore.load(prefs);
-  final devices = Devices(prefs, themes);
+  final look = await Look.load(prefs);
+  final devices = Devices(prefs, look);
   await devices.start();
-  runApp(App(prefs: prefs, themes: themes, devices: devices));
+  runApp(App(prefs: prefs, look: look, devices: devices));
 }

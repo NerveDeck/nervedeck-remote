@@ -3,7 +3,7 @@
 The phone deck for NerveDeck, in Flutter. The computer decides and draws what is on every
 key; the phone shows it and sends touches back.
 
-- `lib/app` settings, connections, themes, discovery and Wake-on-LAN, the demo
+- `lib/app` settings, connections, dark and light, discovery and Wake-on-LAN, the demo
 
 It finds a computer on any network it shares with it: an mDNS browse for `_nervedeck._tcp`
 (any network that carries multicast), a sweep of the Wi-Fi /24, the computer's saved addresses

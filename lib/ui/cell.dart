@@ -1,5 +1,5 @@
 /// One tile of the computer's deck view. It decided everything shown (title, icon, badge,
-/// error, busy); the shape and colours come from the theme.
+/// error, busy); the shape and colours are the phone's.
 library;
 
 import 'dart:async';
@@ -7,12 +7,11 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../app/themes.dart';
 import 'common.dart';
 import 'icons.dart';
 import 'loader.dart';
 
-/// The surface of a key (or an empty place): the theme's fill and outline, optionally frosted.
+/// The surface of a key (or an empty place): its fill and outline, optionally frosted.
 class CellSurface extends StatelessWidget {
   const CellSurface({
     super.key,
@@ -32,24 +31,17 @@ class CellSurface extends StatelessWidget {
     final t = ThemeScope.of(context);
     final radius = BorderRadius.circular(t.cellRadius(size));
     final border = error ? const Color(0x80ff7878) : (empty ? t.cellEmptyBorder : t.cellBorder);
-    BorderSide side(double w) => w > 0 ? BorderSide(color: border, width: w) : BorderSide.none;
     Widget out = Container(
       width: size,
       height: size,
       clipBehavior: Clip.antiAlias,
-      // One colour on all sides, so uneven widths (Paper's offset shadow) may be rounded.
       decoration: ShapeDecoration(
         color: error ? const Color(0x80601212) : (empty ? t.cellEmptyFill : t.cellFill),
         shape: RoundedRectangleBorder(borderRadius: radius),
       ),
       foregroundDecoration: BoxDecoration(
-        borderRadius: t.borderRight == t.cellBorderWidth && t.borderBottom == t.cellBorderWidth ? radius : null,
-        border: Border(
-          top: side(t.cellBorderWidth),
-          left: side(t.cellBorderWidth),
-          right: side(t.borderRight),
-          bottom: side(t.borderBottom),
-        ),
+        borderRadius: radius,
+        border: Border.all(color: border),
       ),
       child: pressed ? ColoredBox(color: t.pressed, child: child) : child,
     );
@@ -116,7 +108,7 @@ class _DeckCellState extends State<DeckCell> {
     final error = tile['error'] != null && tile['error'] != false;
     final badgeSize = (size * 0.2).roundToDouble().clamp(11.0, double.infinity);
     // The computer sends one line, already cut; here it only shrinks until it fits.
-    final text = t.uppercase ? label.toUpperCase() : label;
+    final text = label.toUpperCase();
 
     final content = Stack(fit: StackFit.expand, children: [
       if (fullBleed && widget.image != null && tile['busy'] != true)
@@ -139,8 +131,7 @@ class _DeckCellState extends State<DeckCell> {
                 text,
                 maxLines: 1,
                 softWrap: false,
-                style: textStyle(t.label, size: labelSize, weight: t.weight)
-                    .copyWith(fontFamily: t.mono ? 'monospace' : null, letterSpacing: 0.4, height: 1.15),
+                style: textStyle(t.icon, size: labelSize, weight: FontWeight.w700).copyWith(letterSpacing: 0.4, height: 1.15),
               ),
             ),
           ),
@@ -281,9 +272,3 @@ class _Frame extends CustomPainter {
   @override
   bool shouldRepaint(_Frame old) => old.image != image || old.frame != frame || old.cover != cover;
 }
-
-/// Colour for the ink of icons drawn on the phone (only the demo; a computer inks its own).
-String hexColor(Color c) => '#${(c.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';
-
-/// The theme's ink for the demo's keys and profile cards.
-(String, String) demoInk(AppTheme t) => (hexColor(t.icon), hexColor(t.text));

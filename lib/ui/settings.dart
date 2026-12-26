@@ -1,4 +1,4 @@
-/// Settings, with a sub-page each for the screen, the grid and the orientation.
+/// Settings, with a sub-page each for dark or light, the screen, the grid and the orientation.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +13,7 @@ import 'icons.dart';
 
 const _presets = [('Mini', 3, 2), ('Classic', 5, 3), ('XL', 8, 4)];
 
-enum _Page { main, screen, grid, orientation }
+enum _Page { main, appearance, screen, grid, orientation }
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -47,6 +47,7 @@ class _SettingsState extends State<SettingsScreen> {
     final t = ThemeScope.of(context);
     final (title, body) = switch (_page) {
       _Page.main => ('Settings', _main(context)),
+      _Page.appearance => ('Appearance', _appearance(context)),
       _Page.screen => ('Screen', _screen(context)),
       _Page.grid => ('Grid', _grid(context)),
       _Page.orientation => ('Orientation', _orientation(context)),
@@ -148,7 +149,7 @@ class _SettingsState extends State<SettingsScreen> {
       ]),
       _header(context, 'General'),
       Panel(children: [
-        _row(context, 'Theme', value: '${t.name} · set on the computer'),
+        _row(context, 'Appearance', value: prefs.appearance.label, onTap: () => setState(() => _page = _Page.appearance)),
         _row(context, 'Screen', value: prefs.screenMode.label, onTap: () => setState(() => _page = _Page.screen)),
         _toggle(context, 'Play animated icons', 'Off shows their first frame (saves battery on a slow phone)', prefs.animatedIcons,
             (v) => prefs.animatedIcons = v),
@@ -209,6 +210,13 @@ class _SettingsState extends State<SettingsScreen> {
     padding: const EdgeInsets.symmetric(horizontal: 4),
     child: Text(text, style: textStyle(ThemeScope.of(context).subtext, size: 13)),
   );
+
+  List<Widget> _appearance(BuildContext context) => [
+    Panel(children: [
+      for (final a in Appearance.values) _choice(context, a.label, a.hint, prefs.appearance == a, () => prefs.appearance = a),
+    ]),
+    _note(context, 'The picture behind a deck is chosen on its computer, in Devices.'),
+  ];
 
   List<Widget> _screen(BuildContext context) => [
     Panel(children: [

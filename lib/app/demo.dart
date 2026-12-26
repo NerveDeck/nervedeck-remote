@@ -85,7 +85,6 @@ class DemoClient extends DeckClient {
     _timers.add(Timer(const Duration(milliseconds: 250), () {
       wasApproved = true;
       setPhase(Phase.approved);
-      onEvent?.call('theme', {'id': 'nervedeck-auto'});
       reopenDeck();
     }));
   }
@@ -96,19 +95,11 @@ class DemoClient extends DeckClient {
   var _cols = 4, _rows = 4;
   var _rev = 0;
   var _track = 0;
-  String? _ink, _cardInk;
+  String _ink = '';
   final _on = <String>{'mic', 'cam'};
   final _flash = <String, String>{};
   final _timers = <Timer>[];
   bool _gone = false;
-
-  /// The colours the icons are drawn in (a computer takes them from its theme).
-  void setInk(String ink, String cardInk) {
-    if (ink == _ink && cardInk == _cardInk) return;
-    _ink = ink;
-    _cardInk = cardInk;
-    if (view != null) enqueue(_push);
-  }
 
   Future<Map<String, dynamic>> _icon(String name, String ink, Set<String> used) async {
     final id = 'demo:$name:$ink';
@@ -128,7 +119,6 @@ class DemoClient extends DeckClient {
     if (_gone) return;
     final (id, _, _, keys) = _profiles[_profile];
     final grid = _folder?.keys ?? keys;
-    final ink = _ink ?? '#e8e8f0';
     final used = <String>{};
     final tiles = <Map<String, dynamic>>[];
     for (var r = 0; r < _rows; r++) {
@@ -144,7 +134,7 @@ class DemoClient extends DeckClient {
         if (k.id == 'now' && flash == null) label = _tracks[_track];
         tiles.add({
           'id': k.id, 'col': c, 'row': r, 'kind': k.kind, 'title': label,
-          'icon': await _icon(flash != null ? 'check' : (on ? k.on!.$2 : k.icon), ink, used),
+          'icon': await _icon(flash != null ? 'check' : (on ? k.on!.$2 : k.icon), _ink, used),
           if (k.kind == 'folder' || k.kind == 'link') 'badge': k.kind,
         });
       }
@@ -152,7 +142,7 @@ class DemoClient extends DeckClient {
     showView({
       'rev': ++_rev,
       'profiles': [
-        for (final p in _profiles) {'id': p.$1, 'name': p.$2, 'icon': await _icon(p.$3, _cardInk ?? ink, used)},
+        for (final p in _profiles) {'id': p.$1, 'name': p.$2, 'icon': await _icon(p.$3, _ink, used)},
       ],
       'profile': id,
       'index': _profile,
@@ -204,6 +194,8 @@ class DemoClient extends DeckClient {
     if (_gone) return {};
     var refused = false;
     String? tile;
+    // Icons that stand out on the phone's keys, as a computer draws them.
+    if (p['appearance'] case final String mode) _ink = mode == 'light' ? '#1c1c1e' : '#ebebeb';
     if (cmd == 'deck_view_open') {
       _cols = p['cols'] as int;
       _rows = p['rows'] as int;

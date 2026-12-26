@@ -37,9 +37,9 @@ const _interruptedSleep = Duration(minutes: 2);
 const _radioBatteryFloor = 30;
 
 class App extends StatefulWidget {
-  const App({super.key, required this.prefs, required this.themes, required this.devices});
+  const App({super.key, required this.prefs, required this.look, required this.devices});
   final Prefs prefs;
-  final ThemeStore themes;
+  final Look look;
   final Devices devices;
 
   @override
@@ -87,17 +87,13 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   Timer? _radioTimer;
   (bool, int)? _radioInputs;
 
-  AppTheme? _theme;
-  Brightness? _themeBrightness;
-  Object? _shownTheme;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     devices.addListener(_changed);
     prefs.addListener(_changed);
-    widget.themes.addListener(_themeChanged);
+    widget.look.addListener(_lookChanged);
     // Someone who already paired never sees the introduction.
     if (prefs.onboarded == null && devices.known.isNotEmpty) prefs.onboarded = true;
     final locked = devices.known.where((p) => prefs.isLocked(p.key)).firstOrNull;
@@ -112,7 +108,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     devices.removeListener(_changed);
     prefs.removeListener(_changed);
-    widget.themes.removeListener(_themeChanged);
+    widget.look.removeListener(_lookChanged);
     for (final t in [_graceTimer, _goneTimer, _dimTimer, _radioTimer]) {
       t?.cancel();
     }
@@ -126,10 +122,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
     if (_foreground) _poke();
   }
 
-  @override
-  void didChangePlatformBrightness() => _themeChanged();
-
-  void _themeChanged() => setState(() => _theme = null);
+  void _lookChanged() => setState(() {});
 
   Conn? get _conn => _active == null ? null : devices.connections[_active];
 
@@ -178,12 +171,6 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       _locked = false;
       _onDeck = false;
       _menu = false;
-    }
-
-    final theme = _conn?.client.theme;
-    if (theme != null && !identical(theme, _shownTheme)) {
-      _shownTheme = theme;
-      widget.themes.show(theme);
     }
 
     _watchConnection();
@@ -364,12 +351,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
-    if (_theme == null || brightness != _themeBrightness) {
-      _themeBrightness = brightness;
-      _theme = widget.themes.current(brightness);
-    }
-    final theme = _theme!;
+    final theme = widget.look.theme;
     WidgetsBinding.instance.addPostFrameCallback((_) => _apply());
     final overlay = theme.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light;
 
@@ -413,6 +395,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
         prefs: prefs,
         deviceKey: _active!,
         serverName: conn.info.name,
+        picture: widget.look.picture(_active!),
         onLeave: _toComputers,
         onOpenMenu: () => setState(() => _menu = true),
         onProfile: _poke,

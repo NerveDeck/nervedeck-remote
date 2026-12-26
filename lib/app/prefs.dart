@@ -84,6 +84,15 @@ class Pairing {
   final bool approved;
 }
 
+enum Appearance {
+  system('System', 'Dark or light, as your phone is'),
+  dark('Dark', 'Always dark'),
+  light('Light', 'Always light');
+
+  const Appearance(this.label, this.hint);
+  final String label, hint;
+}
+
 enum ScreenMode {
   on('Always on', 'The deck stays lit while it is open', null),
   dim1('Dim after 1 min', 'Stays on, dims when untouched; a touch wakes it', 1),
@@ -109,6 +118,8 @@ const maxGrid = 8;
 
 class Prefs extends ChangeNotifier {
   Prefs._(this._p, this.keyHex, this.phoneId);
+  @visibleForTesting
+  Prefs.test(SharedPreferences p) : this._(p, '', 'bd-test');
   final SharedPreferences _p;
 
   /// This phone's Noise private key (kept in the Android keystore) and stable id.
@@ -145,6 +156,8 @@ class Prefs extends ChangeNotifier {
     notifyListeners();
   }
 
+  Appearance get appearance => Appearance.values[_p.getInt('appearance') ?? 0];
+  set appearance(Appearance v) => _set(() => _p.setInt('appearance', v.index));
   Orientations get orientation => Orientations.values[_p.getInt('orientation') ?? 0];
   set orientation(Orientations v) => _set(() => _p.setInt('orientation', v.index));
   ScreenMode get screenMode => ScreenMode.values[_p.getInt('screen_mode') ?? 0];
@@ -201,22 +214,23 @@ class Prefs extends ChangeNotifier {
   bool isLocked(String key) => _map('locks')[key] == true;
   void setLocked(String key, bool v) => _put('locks', key, v ? true : null);
 
+  /// The picture a computer chose for this phone, by its SHA-256.
+  String? picture(String key) => _map('pictures')[key] as String?;
+  Set<String> get pictures => {for (final v in _map('pictures').values) v as String};
+  void savePicture(String key, String? hash) => _put('pictures', key, hash);
+
   String? get lastPc => _p.getString('last_pc');
   set lastPc(String? v) => v == null ? _p.remove('last_pc') : _p.setString('last_pc', v);
 
   void forgetPc(String key) {
-    for (final m in ['pcs', 'pairing', 'power', 'locks']) {
+    for (final m in ['pcs', 'pairing', 'power', 'locks', 'pictures']) {
       _put(m, key, null);
     }
   }
 
-  // ── Themes ──
-  Map<String, dynamic>? themeSpec(String id) => _map('theme_specs')[id] as Map<String, dynamic>?;
-  void saveThemeSpec(String id, Object spec) => _put('theme_specs', id, spec);
-  Map<String, dynamic>? get lastTheme {
-    final m = _map('last_theme');
-    return m.isEmpty ? null : m;
+  /// What the app kept while computers sent it whole themes.
+  void dropThemes() {
+    _p.remove('theme_specs');
+    _p.remove('last_theme');
   }
-
-  void saveLastTheme(Map<String, dynamic> ref) => _p.setString('last_theme', jsonEncode(ref));
 }
