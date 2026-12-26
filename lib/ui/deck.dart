@@ -59,6 +59,9 @@ class _DeckScreenState extends State<DeckScreen> with TickerProviderStateMixin {
   late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 650), lowerBound: 0.4, value: 1);
   final _chips = <String, GlobalKey>{};
 
+  /// Only a picture shows through: on a plain colour the blur would cost and change nothing.
+  bool get _glass => widget.prefs.glassBlur && widget.picture != null;
+
   /// The profile just tapped, highlighted while the computer is asked.
   String? _wanted;
   bool _loading = false;
@@ -307,13 +310,13 @@ class _DeckScreenState extends State<DeckScreen> with TickerProviderStateMixin {
         final m = raw.cast<String, dynamic>();
         final col = m['col'] as int, row = m['row'] as int;
         if (m['kind'] == 'empty') {
-          return place(col, row, CellSurface(size: size, glass: prefs.glassBlur, empty: true), key: ValueKey((col, row)));
+          return place(col, row, CellSurface(size: size, glass: _glass, empty: true), key: ValueKey((col, row)));
         }
         final cell = DeckCell(
           tile: m,
           image: client.images[(m['icon'] as Map?)?['id']],
           size: size,
-          glass: prefs.glassBlur,
+          glass: _glass,
           animate: prefs.animatedIcons,
           onDown: () => _down(m),
           onUp: () => _key('keyUp', m),
@@ -388,7 +391,7 @@ class _DeckScreenState extends State<DeckScreen> with TickerProviderStateMixin {
                     opacity: _pulse,
                     child: Stack(children: [
                       for (var i = 0; i < cols * rows; i++)
-                        place(i % cols, i ~/ cols, CellSurface(size: size, glass: prefs.glassBlur, empty: true, pressed: true)),
+                        place(i % cols, i ~/ cols, CellSurface(size: size, glass: _glass, empty: true, pressed: true)),
                     ]),
                   )
                 : Stack(clipBehavior: Clip.none, children: [for (final m in tiles) tile(m)]),

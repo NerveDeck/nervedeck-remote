@@ -235,7 +235,7 @@ class _SettingsState extends State<SettingsScreen> {
       _toggle(
         context,
         'Frosted glass',
-        'Blurs the backdrop behind every deck button. Looks richer, but it is heavy on the graphics chip: turn it off if the deck feels slow',
+        'Blurs the picture behind every deck button, when the computer chose one. Heavy on the graphics chip: turn it off if the deck feels slow',
         prefs.glassBlur,
         (v) => prefs.glassBlur = v,
       ),
