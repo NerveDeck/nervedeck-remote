@@ -362,7 +362,13 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       builder: (context, child) => ThemeScope(
         theme: theme,
         child: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: overlay.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent),
+          value: overlay.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+            // Both styles have white buttons there, which Android backs with a grey bar on a light screen.
+            systemNavigationBarIconBrightness: theme.light ? Brightness.dark : Brightness.light,
+            systemNavigationBarContrastEnforced: false,
+          ),
           child: child!,
         ),
       ),
