@@ -27,6 +27,13 @@ Release builds are signed with the debug key (`android/app/build.gradle.kts`): f
 (`.github/workflows/release.yml`). Each release has a new debug key, so uninstall the old version first. A store
 build is signed with its publisher's own key, which is never in this repository.
 
+## Support
+
+If NerveDeck helps you, you can buy me a coffee on Ko-fi or sponsor the work on GitHub.
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-buy_me_a_coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/codewrath)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub_Sponsors-sponsor-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/HarshalKudale)
+
 ## License
 
 GNU AGPL 3.0 or later, see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md). Every build, including one from an
